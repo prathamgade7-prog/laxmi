@@ -23,6 +23,30 @@ test('independent cash, no entries while disabled, exit on target while paused',
  dayCycle(s,[next],later,false,true)
  assert.equal(s.positions.length,0);assert.equal(s.count,1);assert.ok(s.net>0);assert.ok(s.fees>0);assert.equal(s.cash,100000+s.net)
 })
+test('pausing Momentum Flag blocks new entries and preserves exits and other setups',()=>{
+ const key='DAY_TRADER_ENABLE_MOMENTUM_FLAG',previous=process.env[key]
+ const t=at('10:15'),a=asset(t),s=newDayTrader()
+ a.bars[0].h=105
+ for(const b of a.bars.slice(-6,-1))b.c=100.5
+ assert.equal(candidate(a,t).setup,'Momentum flag')
+ try{
+  delete process.env[key]
+  assert.deepEqual(dayCycle(s,[a],t,true,false),[])
+  assert.equal(s.last.status,'Momentum flag paused')
+  assert.equal(dayReport(s,true).momentumFlagEnabled,false)
+  assert.equal(dayCycle(newDayTrader(),[asset(t)],t,true,false)[0].setup,'Opening range breakout')
+  process.env[key]='true'
+  const [position]=dayCycle(s,[a],t,true,false)
+  assert.equal(position.setup,'Momentum flag')
+  delete process.env[key]
+  const next={...a,p:position.target,bid:position.target,ask:position.target+.05}
+  assert.equal(dayCycle(s,[next],at('10:16'),true,false)[0].reason,'Target reached')
+  assert.equal(s.positions.length,0)
+ }finally{
+  if(previous===undefined)delete process.env[key]
+  else process.env[key]=previous
+ }
+})
 test('stale and missing depth are rejected; unobserved exits reserve capital',()=>{
  const s=newDayTrader(),t=at('10:15'),a=asset(t)
  dayCycle(s,[{...a,askQty:undefined}],t,true,false);assert.equal(s.positions.length,0)

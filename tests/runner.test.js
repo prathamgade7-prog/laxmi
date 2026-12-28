@@ -151,6 +151,9 @@ test('Gemini exposes bounded review statuses without leaking provider errors',as
  const env={GEMINI_API_KEY:'test-key'}
  assert.deepEqual(await readDayReview(state,cmd,env),{status:'waiting'})
  for(const [response,status] of [
+ [Response.json({error:{message:'private provider error',details:[{reason:'API_KEY_INVALID'}]}},{status:400}),'credentials'],
+ [Response.json({error:{message:'private provider error',details:[{reason:'API_KEY_EXPIRED'}]}},{status:400}),'credentials'],
+ [Response.json({error:{message:'invalid request payload'}},{status:400}),'unavailable'],
  [new Response('private provider error',{status:429}),'quota'],
  [Response.json({candidates:[{finishReason:'STOP',content:{parts:[{text:'invalid JSON'}]}}]}),'unavailable']
  ]){
